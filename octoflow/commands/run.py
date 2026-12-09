@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 import time
 import traceback
 from dataclasses import asdict
@@ -547,26 +548,57 @@ def run(
             else:
                 with Live(console=console, refresh_per_second=6) as live:
                     live_holder[0] = live
-                    live.update(
-                        render_consortium_dashboard(
-                            objective=objective,
-                            octopus_states=octopus_states,
-                            total_tokens_saved=total_tokens_saved_ref[0],
-                            total_cost=total_cost_ref[0],
-                            last_event_msg=last_synaptic_event[0],
-                            visualizer_url=visualizer_url,
-                            elapsed_seconds=time.time() - start_time,
-                            total_arms=total_arms,
-                            tier_name=tier_name,
-                            theme=active_theme,
-                            tick=tick_counter[0],
-                            tokens_spent=tokens_spent_ref[0],
-                            tokens_avoided=tokens_avoided_ref[0],
+                    stop_ticker = threading.Event()
+
+                    def _consortium_ticker():
+                        while not stop_ticker.wait(0.4):
+                            tick_counter[0] += 1
+                            try:
+                                live.update(
+                                    render_consortium_dashboard(
+                                        objective=objective,
+                                        octopus_states=octopus_states,
+                                        total_tokens_saved=total_tokens_saved_ref[0],
+                                        total_cost=total_cost_ref[0],
+                                        last_event_msg=last_synaptic_event[0],
+                                        visualizer_url=visualizer_url,
+                                        elapsed_seconds=time.time() - start_time,
+                                        total_arms=total_arms,
+                                        tier_name=tier_name,
+                                        theme=active_theme,
+                                        tick=tick_counter[0],
+                                        tokens_spent=tokens_spent_ref[0],
+                                        tokens_avoided=tokens_avoided_ref[0],
+                                    )
+                                )
+                            except Exception:
+                                pass
+
+                    ticker_t = threading.Thread(target=_consortium_ticker, daemon=True)
+                    ticker_t.start()
+                    try:
+                        live.update(
+                            render_consortium_dashboard(
+                                objective=objective,
+                                octopus_states=octopus_states,
+                                total_tokens_saved=total_tokens_saved_ref[0],
+                                total_cost=total_cost_ref[0],
+                                last_event_msg=last_synaptic_event[0],
+                                visualizer_url=visualizer_url,
+                                elapsed_seconds=time.time() - start_time,
+                                total_arms=total_arms,
+                                tier_name=tier_name,
+                                theme=active_theme,
+                                tick=tick_counter[0],
+                                tokens_spent=tokens_spent_ref[0],
+                                tokens_avoided=tokens_avoided_ref[0],
+                            )
                         )
-                    )
-                    res = consortium.run_consortium(
-                        objective=objective, cycles_per_octopus=4, open_browser=open_app
-                    )
+                        res = consortium.run_consortium(
+                            objective=objective, cycles_per_octopus=4, open_browser=open_app
+                        )
+                    finally:
+                        stop_ticker.set()
 
             if is_dry:
                 if json_output:
@@ -796,25 +828,56 @@ def run(
         else:
             with Live(console=console, refresh_per_second=8) as live:
                 live_holder[0] = live
-                live.update(
-                    render_dashboard(
-                        objective,
-                        mode,
-                        arm_states,
-                        active_coalitions,
-                        tokens_saved[0],
-                        total_cost[0],
-                        last_event[0],
-                        visualizer_url,
-                        progress_pct[0],
-                        cycle_num[0],
-                        max_cycles_num[0],
-                        quiescent_count[0],
-                        time.time() - start_time,
-                        theme=active_theme,
+                stop_solo_ticker = threading.Event()
+
+                def _solo_ticker():
+                    while not stop_solo_ticker.wait(0.4):
+                        try:
+                            live.update(
+                                render_dashboard(
+                                    objective,
+                                    mode,
+                                    arm_states,
+                                    active_coalitions,
+                                    tokens_saved[0],
+                                    total_cost[0],
+                                    last_event[0],
+                                    visualizer_url,
+                                    progress_pct[0],
+                                    cycle_num[0],
+                                    max_cycles_num[0],
+                                    quiescent_count[0],
+                                    time.time() - start_time,
+                                    theme=active_theme,
+                                )
+                            )
+                        except Exception:
+                            pass
+
+                solo_t = threading.Thread(target=_solo_ticker, daemon=True)
+                solo_t.start()
+                try:
+                    live.update(
+                        render_dashboard(
+                            objective,
+                            mode,
+                            arm_states,
+                            active_coalitions,
+                            tokens_saved[0],
+                            total_cost[0],
+                            last_event[0],
+                            visualizer_url,
+                            progress_pct[0],
+                            cycle_num[0],
+                            max_cycles_num[0],
+                            quiescent_count[0],
+                            time.time() - start_time,
+                            theme=active_theme,
+                        )
                     )
-                )
-                result = conductor.run_swarm(objective=objective, max_cycles=10)
+                    result = conductor.run_swarm(objective=objective, max_cycles=10)
+                finally:
+                    stop_solo_ticker.set()
 
         if is_dry:
             rid = (

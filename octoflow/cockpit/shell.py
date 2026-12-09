@@ -125,11 +125,14 @@ def execute_cockpit_shell(
 
     # In-process workspace navigation (cd) without global os.chdir()
     if cmd_head == "cd":
-        target_arg = parts[1].strip() if len(parts) > 1 else "~"
+        target_arg = parts[1].strip().strip("\"'") if len(parts) > 1 else "~"
         if target_arg == "-":
             target_path = session.previous_workspace or session.workspace
         else:
-            target_path = Path(os.path.expanduser(target_arg)).resolve()
+            raw_p = Path(os.path.expanduser(target_arg))
+            target_path = (
+                raw_p.resolve() if raw_p.is_absolute() else (session.workspace / raw_p).resolve()
+            )
 
         if not target_path.exists():
             console.print(

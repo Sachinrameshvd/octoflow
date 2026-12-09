@@ -321,10 +321,12 @@ def _run_cockpit_impl(
         pass
 
     from octoflow.cockpit.render import build_hud_panel, build_topology_text
+    from octoflow.runner import render_runner_frame
 
     print_welcome_banner(s, c, animate=False)
     c.print(build_hud_panel(s))
     c.print(build_topology_text(s.theme))
+    c.print(render_runner_frame(s.theme, octo_x=18, octo_y=0, is_jumping=False))
     chat_history: list[dict[str, str]] = []
 
     while s.running:
@@ -430,6 +432,7 @@ def _run_cockpit_impl(
                 print_welcome_banner(s, c, animate=False)
                 c.print(build_hud_panel(s))
                 c.print(build_topology_text(s.theme))
+                c.print(render_runner_frame(s.theme, octo_x=18, octo_y=0, is_jumping=False))
                 continue
 
             elif user_input in ["/screensaver", "screensaver"]:
@@ -748,26 +751,34 @@ def _run_cockpit_impl(
                         ),
                     )
 
-                    custom_url = (
-                        prompt_user_str(
-                            c, f"[bold cyan]Endpoint URL [default: {d_url}]: [/bold cyan]"
+                    if prov == "custom":
+                        custom_url = (
+                            prompt_user_str(
+                                c, f"[bold cyan]Endpoint URL (default: {d_url}): [/bold cyan]"
+                            )
+                            or d_url
                         )
-                        or d_url
-                    )
+                    else:
+                        custom_url = d_url
+
                     custom_model = (
                         prompt_user_str(
-                            c, f"[bold cyan]Model name [default: {d_model}]: [/bold cyan]"
+                            c, f"[bold cyan]Model name (default: {d_model}): [/bold cyan]"
                         )
                         or d_model
                     )
-                    try:
-                        api_key = getpass.getpass(
-                            "API Key (leave blank for local / no-auth): "
-                        ).strip()
-                    except Exception:
-                        api_key = prompt_user_str(
-                            c, "[bold cyan]API Key (leave blank for local / no-auth): [/bold cyan]"
-                        )
+
+                    if prov == "ollama":
+                        api_key = ""
+                    else:
+                        try:
+                            api_key = getpass.getpass(
+                                "Paste API Key (hidden, press Enter): "
+                            ).strip()
+                        except Exception:
+                            api_key = prompt_user_str(
+                                c, "[bold cyan]Paste API Key: [/bold cyan]"
+                            )
 
                     new_entry = {
                         "id": f"{prov}-{len(pool) + 1}",
@@ -2237,6 +2248,29 @@ def _run_cockpit_impl(
                 )
                 continue
 
+            elif user_input.startswith("/workspace") or user_input.startswith("/cd"):
+                parts = user_input.split(maxsplit=1)
+                if len(parts) > 1 and parts[1].strip():
+                    raw_ws = parts[1].strip().strip("\"'")
+                    raw_p = Path(os.path.expanduser(raw_ws))
+                    target_ws = (
+                        raw_p.resolve() if raw_p.is_absolute() else (s.workspace / raw_p).resolve()
+                    )
+                    target_ws.mkdir(parents=True, exist_ok=True)
+                    s.previous_workspace = s.workspace
+                    s.workspace = target_ws
+                    c.print(
+                        f"[{s.theme.rich_success}]✓ Workspace switched to:[/{s.theme.rich_success}] [bold]{s.workspace}[/bold]\n"
+                    )
+                else:
+                    c.print(
+                        f"[{s.theme.rich_primary}]◈ Current workspace:[/{s.theme.rich_primary}] [bold]{s.workspace}[/bold]"
+                    )
+                    c.print(
+                        "[dim]Switch or create a project folder anytime: [bold]/workspace ~/Desktop/my-app[/bold] or [bold]cd ~/Desktop[/bold][/dim]\n"
+                    )
+                continue
+
             # Check for mistyped or unknown slash commands before natural language conductor
             if user_input.startswith("/"):
                 from octoflow.messages import format_unknown_command
@@ -2264,22 +2298,36 @@ def _run_cockpit_impl(
                 if s.current_guild not in ["software_dev", "aiml_research", "fullstack_ai"]
                 else SwarmMorphology(s.current_guild)
             )
-            active_conductor = SupraesophagealConductor(
-                config=OctoFlowConfig(
-                    workspace_dir=str(s.workspace),
-                    model_provider=s.current_model,
-                    morphology=m_enum,
-                    guild=s.current_guild
-                    if s.current_guild not in ["software_dev", "aiml_research", "fullstack_ai"]
-                    else None,
+            try:
+                with c.status(
+                    f"[{s.theme.rich_primary}]◈ Thinking ({s.current_model.upper()})...[/{s.theme.rich_primary}]",
+                    spinner="dots",
+                ):
+                    active_conductor = SupraesophagealConductor(
+                        config=OctoFlowConfig(
+                            workspace_dir=str(s.workspace),
+                            model_provider=s.current_model,
+                            morphology=m_enum,
+                            guild=s.current_guild
+                            if s.current_guild
+                            not in ["software_dev", "aiml_research", "fullstack_ai"]
+                            else None,
+                        )
+                    )
+                    dialogue_turn = active_conductor.converse(
+                        user_input,
+                        history=chat_history,
+                        images=attached_images or None,
+                        attachment_context=attached_text_ctx,
+                    )
+            except Exception as conv_err:
+                c.print(
+                    f"[{s.theme.rich_warning}]▲ Could not reach {s.current_model.upper()}: {conv_err}[/{s.theme.rich_warning}]"
                 )
-            )
-            dialogue_turn = active_conductor.converse(
-                user_input,
-                history=chat_history,
-                images=attached_images or None,
-                attachment_context=attached_text_ctx,
-            )
+                c.print(
+                    "[dim]Tip: Make sure Ollama is running with a pulled model (e.g. 'ollama pull qwen2.5-coder:7b'), run /llm add, or try /model mock.[/dim]\n"
+                )
+                continue
 
             if dialogue_turn["intent"] == "INQUIRY":
                 p_title = dialogue_turn["primary_arm_title"]
@@ -2352,18 +2400,22 @@ def _run_cockpit_impl(
             )
 
             blueprint = detect_project_consortium(workspace=str(s.workspace), objective=user_input)
-            c.print(render_blueprint_panel(blueprint, s.theme))
-
-            # Pre-flight architect interview
-            questions = generate_architect_interview(user_input, blueprint)
-            if questions:
-                decisions = conduct_architect_interview(questions, console=c)
-                if decisions:
-                    constraints = format_interview_constraints(decisions)
-                    user_input = f"{user_input} ({constraints})"
-                    c.print(
-                        f"[{s.theme.rich_success}]✔ Integrated decisions into swarm directive.[/{s.theme.rich_success}]\n"
-                    )
+            lower_goal = user_input.lower()
+            is_simple_static = any(k in lower_goal for k in ["html", "localstorage", "single file", "index.html"]) and not any(
+                k in lower_goal for k in ["backend", "database", "fastapi", "sqlite", "postgres", "react", "api"]
+            )
+            if not is_simple_static:
+                c.print(render_blueprint_panel(blueprint, s.theme))
+                # Pre-flight architect interview
+                questions = generate_architect_interview(user_input, blueprint)
+                if questions:
+                    decisions = conduct_architect_interview(questions, console=c)
+                    if decisions:
+                        constraints = format_interview_constraints(decisions)
+                        user_input = f"{user_input} ({constraints})"
+                        c.print(
+                            f"[{s.theme.rich_success}]✔ Integrated decisions into swarm directive.[/{s.theme.rich_success}]\n"
+                        )
 
             c.print(
                 f"\n[{s.theme.rich_primary}]◈ Deploying Swarm on Objective:[/{s.theme.rich_primary}] [bold white]{user_input}[/bold white]\n"
@@ -2387,11 +2439,14 @@ def _run_cockpit_impl(
                     if detected_guild not in ["software_dev", "aiml_research", "fullstack_ai"]
                     else None
                 )
-                resolved_octos = (
-                    str(blueprint.octopus_count)
-                    if s.current_octos == "auto"
-                    else str(s.current_octos)
-                )
+                if s.current_octos == "auto":
+                    resolved_octos = "1" if (s.current_model == "ollama" or is_simple_static) else str(blueprint.octopus_count)
+                else:
+                    resolved_octos = str(s.current_octos)
+                if s.current_model == "ollama" and resolved_octos == "1":
+                    c.print(
+                        f"[{s.theme.rich_primary}]◈ Local Ollama mode:[/{s.theme.rich_primary}] [dim]running 1 Octopus (8 Arms) for fast local execution.[/dim]\n"
+                    )
                 swarm_run(
                     objective=user_input,
                     mode=resolved_mode,

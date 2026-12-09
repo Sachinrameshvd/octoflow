@@ -1,6 +1,9 @@
 # OctoFlow
 
-A local-first coding swarm that spends tokens only when something changes, and shows you where every token went.
+A local-first, octopus-inspired coding swarm that spends tokens only when something changes, and shows you where every token went.
+
+* **Live 3D Connectome Showcase:** [https://octoflow-connectome.vercel.app](https://octoflow-connectome.vercel.app)
+* **One-Line Install:** `curl -fsSL https://raw.githubusercontent.com/Sachinrameshvd/octoflow/main/install.sh | bash`
 
 ---
 

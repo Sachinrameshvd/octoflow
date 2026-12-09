@@ -647,19 +647,32 @@ class SupraesophagealConductor:
                 if hist_lines:
                     context_parts.append("Recent Conversation:\n" + "\n".join(hist_lines))
 
-            try:
-                hits = self.memory.search_codebase(user_message, top_k=3)
-                if hits:
-                    context_parts.append(
-                        "\n".join(
-                            f"File {h['file_path']} (L{h['start_line']}-{h['end_line']}):\n{h['snippet']}"
-                            for h in hits
+            is_greeting = user_message.strip().lower().rstrip("!.?") in {
+                "hi",
+                "hello",
+                "hey",
+                "yo",
+                "hola",
+                "good morning",
+                "good afternoon",
+                "good evening",
+                "thanks",
+                "thank you",
+            }
+            if not is_greeting:
+                try:
+                    hits = self.memory.search_codebase(user_message, top_k=3)
+                    if hits:
+                        context_parts.append(
+                            "\n".join(
+                                f"File {h['file_path']} (L{h['start_line']}-{h['end_line']}):\n{h['snippet']}"
+                                for h in hits
+                            )
                         )
-                    )
-            except Exception as e:
-                logger.debug(
-                    "Codebase search for conversation context failed: %s", e
-                )  # best-effort: conversation works without RAG context
+                except Exception as e:
+                    logger.debug(
+                        "Codebase search for conversation context failed: %s", e
+                    )  # best-effort: conversation works without RAG context
 
             rag_context = "\n\n".join(context_parts)
             response_text = arm.answer_query(user_message, context=rag_context, images=images)

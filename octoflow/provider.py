@@ -2074,6 +2074,24 @@ def resolve_provider_and_model(raw: str) -> tuple[str, str | None]:
     return lower, None
 
 
+def _resolve_available_ollama_model(base_url: str, preferred: str) -> str:
+    """Return preferred Ollama model if installed, else first available local model."""
+    try:
+        resp = httpx.get(f"{base_url.rstrip('/')}/api/tags", timeout=1.0)
+        if resp.status_code == 200:
+            models = [m.get("name", "") for m in resp.json().get("models", []) if m.get("name")]
+            if models:
+                if preferred in models or any(m.split(":")[0] == preferred.split(":")[0] for m in models):
+                    return preferred
+                for m in models:
+                    if any(k in m.lower() for k in ("coder", "qwen", "deepseek", "llama")):
+                        return m
+                return models[0]
+    except Exception:
+        pass
+    return preferred
+
+
 def _build_single_provider(
     provider_name: str, config: OctoFlowConfig, tier: str | None = None, dry_run: bool = False
 ) -> BaseLLMProvider:
@@ -2227,6 +2245,8 @@ def _build_single_provider(
                     and not any(k in config.model_name for k in ("claude", "gpt"))
                     else "qwen2.5-coder:7b"
                 )
+        if "PYTEST_CURRENT_TEST" not in os.environ and os.getenv("OCTOFLOW_TESTING") != "1":
+            model = _resolve_available_ollama_model(url, model)
         return OllamaProvider(base_url=url, model=model)
 
     if is_dry:
