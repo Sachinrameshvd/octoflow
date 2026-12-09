@@ -91,7 +91,18 @@ def is_git_repo(workspace: str | Path) -> bool:
     if not ws.exists():
         return False
     res = run_git_cmd(["rev-parse", "--is-inside-work-tree"], cwd=ws)
-    return res.returncode == 0 and res.stdout.strip().lower() == "true"
+    if not (res.returncode == 0 and res.stdout.strip().lower() == "true"):
+        return False
+    root = get_git_root(ws)
+    if root is not None:
+        ws_res = ws.resolve()
+        if ws_res != root and root in {
+            Path.home().resolve(),
+            (Path.home() / "Desktop").resolve(),
+            Path("/"),
+        }:
+            return False
+    return True
 
 
 def get_git_root(workspace: str | Path) -> Path | None:

@@ -199,6 +199,36 @@ def run(
     ),
 ):
     """Deploy the cephalopod swarm (1 to 8 octopuses • 8 to 64 arms) to execute an objective."""
+    # Unwrap typer.models.OptionInfo defaults when invoked directly from Python (e.g. cockpit)
+    no_color = no_color if isinstance(no_color, bool) else False
+    no_anim = no_anim if isinstance(no_anim, bool) else False
+    ascii_mode = ascii_mode if isinstance(ascii_mode, bool) else False
+    legacy_glyphs = legacy_glyphs if isinstance(legacy_glyphs, bool) else False
+    plain = plain if isinstance(plain, bool) else False
+    trace = trace if isinstance(trace, bool) else False
+    trace_prompts = trace_prompts if isinstance(trace_prompts, bool) else False
+    json_output = json_output if isinstance(json_output, bool) else False
+    quiet = quiet if isinstance(quiet, bool) else False
+    no_limits = no_limits if isinstance(no_limits, bool) else False
+    allow_dirty = allow_dirty if isinstance(allow_dirty, bool) else False
+    init_git = init_git if isinstance(init_git, bool) else False
+    no_checkpoint = no_checkpoint if isinstance(no_checkpoint, bool) else False
+    open_ui = open_ui if isinstance(open_ui, bool) else False
+    open_app = open_app if isinstance(open_app, bool) else False
+    budget = float(budget) if isinstance(budget, (int, float)) and not isinstance(budget, bool) else 10.0
+    theme = theme if isinstance(theme, str) else "abyssal"
+    sandbox = sandbox if isinstance(sandbox, str) else "local"
+    mode = mode if isinstance(mode, str) else "software_dev"
+    model = model if isinstance(model, str) else "ollama"
+    workspace = workspace if isinstance(workspace, str) else "."
+    host = host if isinstance(host, str) else "127.0.0.1"
+    octos = octos if isinstance(octos, str) else "auto"
+    port = port if isinstance(port, int) and not isinstance(port, bool) else 8088
+    max_tokens = max_tokens if isinstance(max_tokens, int) and not isinstance(max_tokens, bool) else None
+    max_calls = max_calls if isinstance(max_calls, int) and not isinstance(max_calls, bool) else None
+    timeout = timeout if isinstance(timeout, (int, float)) and not isinstance(timeout, bool) else None
+    max_heal = max_heal if isinstance(max_heal, int) and not isinstance(max_heal, bool) else None
+
     if no_color:
         set_no_color_mode(True)
     if no_anim:

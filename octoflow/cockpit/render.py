@@ -212,8 +212,25 @@ def build_cockpit_grid(
 
     # Compact HUD when requested or when terminal is too small for the ~34-line full grid
     cols, lines = shutil.get_terminal_size((80, 24))
-    if compact or cols < 60 or lines < 36:
+    if cols < 60 or lines < 15:
         grid = Table.grid(expand=True)
+        grid.add_row(build_compact_hud_line(session))
+        grid.add_row(prompt_text)
+        return grid
+
+    if compact or lines < 36:
+        grid = Table.grid(expand=True)
+        if lines >= 18:
+            is_jump = octo_y > 0
+            runner_frame = render_runner_frame(
+                theme,
+                octo_x=int(octo_x),
+                octo_y=octo_y,
+                is_jumping=is_jump,
+                stride_alt=(int(octo_x // 3) % 2 == 1),
+                seabed_offset=int(octo_x),
+            )
+            grid.add_row(runner_frame)
         grid.add_row(build_compact_hud_line(session))
         grid.add_row(prompt_text)
         return grid

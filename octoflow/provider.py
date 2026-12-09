@@ -1377,7 +1377,7 @@ class OllamaProvider(BaseLLMProvider):
         prompt: str,
         system_prompt: str = "",
         temperature: float = 0.2,
-        max_tokens: int = 512,
+        max_tokens: int = 2048,
         images: list[Any] | None = None,
     ) -> LLMResponse:
         payload: dict[str, Any] = {
@@ -1426,7 +1426,7 @@ class OllamaProvider(BaseLLMProvider):
         prompt: str,
         system_prompt: str = "",
         temperature: float = 0.2,
-        max_tokens: int = 512,
+        max_tokens: int = 2048,
     ) -> LLMResponse:
         if self._semaphore is None:
             self._semaphore = asyncio.Semaphore(1)

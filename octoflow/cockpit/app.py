@@ -321,12 +321,10 @@ def _run_cockpit_impl(
         pass
 
     from octoflow.cockpit.render import build_hud_panel, build_topology_text
-    from octoflow.runner import render_runner_frame
 
     print_welcome_banner(s, c, animate=False)
     c.print(build_hud_panel(s))
     c.print(build_topology_text(s.theme))
-    c.print(render_runner_frame(s.theme, octo_x=18, octo_y=0, is_jumping=False))
     chat_history: list[dict[str, str]] = []
 
     while s.running:
@@ -432,7 +430,6 @@ def _run_cockpit_impl(
                 print_welcome_banner(s, c, animate=False)
                 c.print(build_hud_panel(s))
                 c.print(build_topology_text(s.theme))
-                c.print(render_runner_frame(s.theme, octo_x=18, octo_y=0, is_jumping=False))
                 continue
 
             elif user_input in ["/screensaver", "screensaver"]:

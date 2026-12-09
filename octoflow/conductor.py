@@ -297,6 +297,13 @@ class SupraesophagealConductor:
             }
         else:  # SOFTWARE_DEV
             prompt_lower = user_prompt.lower()
+            is_static_web = any(
+                kw in prompt_lower
+                for kw in ["index.html", "html, css, and javascript", "html/css/js", "localstorage"]
+            ) and not any(
+                kw in prompt_lower
+                for kw in ["backend", "database", "fastapi", "sqlite", "postgres", "react", "docker-compose"]
+            )
             is_targeted = any(
                 kw in prompt_lower
                 for kw in [
@@ -332,7 +339,11 @@ class SupraesophagealConductor:
                 ]
             )
 
-            if is_targeted:
+            if is_static_web:
+                sub_goals = {
+                    3: f"Write a complete, self-contained, polished index.html (with embedded <style> CSS and <script> JavaScript) in the workspace root for: {user_prompt}.",
+                }
+            elif is_targeted:
                 # Sane work distribution: assign work only to relevant arms (Backend + QA).
                 # Other arms remain idle and do not call the LLM.
                 sub_goals = {
